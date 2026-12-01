@@ -22,6 +22,23 @@ final class NapPredictorTests: XCTestCase {
 
     private func predictor() -> NapPredictor { NapPredictor(calendar: cal) }
 
+    func testWindowTimesLandOnTenMinuteMarks() throws {
+        // Odd wake times and short-nap adjustments still give :x0 times.
+        for wakeMinute in [3, 17, 41, 58] {
+            let data = LogData(profile: profile(ageDays: 160), entries: [
+                .sleep(start: at(19, 0, day: -1), end: at(6, 30)),
+                .sleep(start: at(8, 20), end: at(9, wakeMinute)),
+            ])
+            let p = try XCTUnwrap(predictor().predict(data, now: at(9, 59)))
+            for d in [p.windowStart, p.target, p.windowEnd] {
+                let c = cal.dateComponents([.minute, .second], from: d)
+                XCTAssertEqual(c.minute! % 10, 0, "\(d)")
+                XCTAssertEqual(c.second, 0)
+            }
+            XCTAssertTrue([10.0, 20.0].contains(p.windowEnd.timeIntervalSince(p.target) / 60))
+        }
+    }
+
     func testBandLookup() {
         XCTAssertEqual(WakeWindows.band(forAgeDays: 0).label, "0–4 weeks")
         XCTAssertEqual(WakeWindows.band(forAgeDays: 98).label, "3–4 months")
@@ -46,9 +63,10 @@ final class NapPredictorTests: XCTestCase {
         let p = try XCTUnwrap(predictor().predict(data, now: at(7, 0)))
         XCTAssertEqual(p.kind, .nap)
         XCTAssertEqual(p.napNumber, 1)
-        XCTAssertEqual(p.target, at(6, 45).addingTimeInterval(82.5 * 60))
-        XCTAssertEqual(p.windowStart, p.target.addingTimeInterval(-10 * 60))
-        XCTAssertEqual(p.windowEnd, p.target.addingTimeInterval(10 * 60))
+        // 6:45 + 82.5 min = 8:07:30 → shown as 8:10, window 8:00–8:20.
+        XCTAssertEqual(p.target, at(8, 10))
+        XCTAssertEqual(p.windowStart, at(8, 0))
+        XCTAssertEqual(p.windowEnd, at(8, 20))
         XCTAssertFalse(p.personalized)
         XCTAssertFalse(p.shortNapAdjusted)
         XCTAssertEqual(p.phase(at: at(7, 0)), .upcoming)

@@ -24,7 +24,7 @@ Signing uses team `Y3V978URTC` with bundle ids `com.lulla.baby` and
 ids, change all three in `project.yml` and set `LogStore.appGroup` to match.
 Xcode's automatic signing registers the App Group the first time you build.
 
-The core logic (`Core/`) is plain Foundation. Its 19 tests also run on Linux
+The core logic (`Core/`) is plain Foundation. Its 20 tests also run on Linux
 with SwiftPM: point a package target named `Lulla` at `Core/` and a test
 target at `Tests/`.
 
@@ -49,9 +49,10 @@ target at `Tests/`.
    median of observed ÷ expected. Once there are 3 such samples, that median
    is blended in, up to 50% weight at 10 samples. The ratio is capped at
    0.8–1.25.
-5. **Window.** The target is ±8% of the wake window, with a minimum of ±10
-   and a maximum of ±20 minutes. It is clamped to 80–120% of the age-typical
-   range.
+5. **Window.** The target is clamped to 80–120% of the age-typical range,
+   then rounded to the nearest 10 minutes on the clock. The window is ±10 or
+   ±20 minutes around it (about 8% of the wake window), so every time shown
+   ends in :00, :10, :20 and so on (10:20–10:40, never 10:23–10:43).
 
 The windows are estimates, not medical advice, and the app says so in
 Settings.

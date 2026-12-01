@@ -120,8 +120,11 @@ struct NapPredictor {
             (typical, m) = minutes(forIndex: index)
         }
 
-        let target = wake.addingTimeInterval(m * 60)
-        let half = min(max(m * 0.08, 10), 20) * 60
+        // Times are shown on the clock's 10-minute marks (10:20–10:40, never
+        // 10:23–10:43): the target rounds to the nearest mark and the window
+        // spans ±10 or ±20 minutes around it.
+        let target = roundedToTenMinutes(wake.addingTimeInterval(m * 60))
+        let half = (min(max(m * 0.08, 10), 20) / 10).rounded() * 10 * 60
         return NapPrediction(
             kind: index >= band.naps ? .bedtime : .nap,
             napNumber: index >= band.naps ? min(rawIndex, band.naps) : index + 1,
@@ -135,6 +138,15 @@ struct NapPredictor {
             shortNapAdjusted: shortNap,
             bandLabel: band.label
         )
+    }
+
+    /// Nearest :00, :10, :20 … on the local clock (works for any time zone,
+    /// including those offset by 30 or 45 minutes).
+    func roundedToTenMinutes(_ date: Date) -> Date {
+        let c = calendar.dateComponents([.minute, .second, .nanosecond], from: date)
+        let intoHour = Double((c.minute ?? 0) * 60 + (c.second ?? 0)) + Double(c.nanosecond ?? 0) / 1e9
+        let rounded = (intoHour / 600).rounded() * 600
+        return date.addingTimeInterval(rounded - intoHour)
     }
 
     /// How the baby's recent wake windows compare to the age default:
